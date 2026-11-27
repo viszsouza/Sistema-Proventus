@@ -33,8 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     if (!empty($_GET['q'])) {
         $q = trim($_GET['q']);
-        $where[] = '(MATCH(e.nome_evento, e.descricao) AGAINST (? IN BOOLEAN MODE) OR e.nome_evento LIKE ?)';
-        array_push($params, $q . '*', "%$q%");
+        $termoBool = termo_busca_booleano($q);
+        $matchSql = $termoBool !== null ? 'MATCH(e.nome_evento, e.descricao) AGAINST (? IN BOOLEAN MODE) OR ' : '';
+        $where[] = '(' . $matchSql . 'e.nome_evento LIKE ?)';
+        if ($termoBool !== null) $params[] = $termoBool;
+        $params[] = "%$q%";
     }
 
     $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';

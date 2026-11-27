@@ -17,10 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     if (!empty($_GET['q'])) {
         $q = trim($_GET['q']);
-        $where[] = '(MATCH(c.nome, c.nome_fantasia, c.observacoes) AGAINST (? IN BOOLEAN MODE)
-                      OR c.nome LIKE ? OR c.cpf_cnpj LIKE ? OR c.email LIKE ? OR c.telefone LIKE ? OR c.whatsapp LIKE ?)';
+        $termoBool = termo_busca_booleano($q);
+        $matchSql = $termoBool !== null ? 'MATCH(c.nome, c.nome_fantasia, c.observacoes) AGAINST (? IN BOOLEAN MODE) OR ' : '';
+        $where[] = '(' . $matchSql . 'c.nome LIKE ? OR c.cpf_cnpj LIKE ? OR c.email LIKE ? OR c.telefone LIKE ? OR c.whatsapp LIKE ?)';
         $like = "%$q%";
-        array_push($params, $q . '*', $like, $like, $like, $like, $like);
+        if ($termoBool !== null) $params[] = $termoBool;
+        array_push($params, $like, $like, $like, $like, $like);
     }
     if (!empty($_GET['status'])) {
         $where[] = 'c.status = ?';

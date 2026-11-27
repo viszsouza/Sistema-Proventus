@@ -15,16 +15,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $where = [];
     $params = [];
 
-    // Busca livre (nome, razão social, observações via FULLTEXT + telefone/email de contatos)
+    // Busca livre: nome, razão social, observações (FULLTEXT exigindo todas as palavras), CNPJ, contatos,
+    // cidade/bairro, categorias, serviços e tags.
     if (!empty($_GET['q'])) {
         $q = trim($_GET['q']);
-        $where[] = '(MATCH(f.nome_fantasia, f.razao_social, f.observacoes) AGAINST (? IN BOOLEAN MODE)
-                      OR f.nome_fantasia LIKE ?
+        $termoBool = termo_busca_booleano($q);
+        $matchSql = $termoBool !== null
+            ? 'MATCH(f.nome_fantasia, f.razao_social, f.observacoes) AGAINST (? IN BOOLEAN MODE) OR ' : '';
+        $where[] = '(' . $matchSql . 'f.nome_fantasia LIKE ?
+                      OR f.razao_social LIKE ?
                       OR f.cpf_cnpj LIKE ?
                       OR EXISTS (SELECT 1 FROM fornecedor_contatos fc WHERE fc.fornecedor_id = f.id
-                                 AND (fc.nome LIKE ? OR fc.telefone LIKE ? OR fc.whatsapp LIKE ? OR fc.email LIKE ?)))';
+                                 AND (fc.nome LIKE ? OR fc.telefone LIKE ? OR fc.whatsapp LIKE ? OR fc.email LIKE ?))
+                      OR EXISTS (SELECT 1 FROM fornecedor_enderecos en WHERE en.fornecedor_id = f.id
+                                 AND (en.cidade LIKE ? OR en.bairro LIKE ?))
+                      OR EXISTS (SELECT 1 FROM fornecedor_categorias fcat JOIN categorias cat ON cat.id = fcat.categoria_id
+                                 WHERE fcat.fornecedor_id = f.id AND cat.nome LIKE ?)
+                      OR EXISTS (SELECT 1 FROM fornecedor_servicos fsv JOIN servicos sv ON sv.id = fsv.servico_id
+                                 WHERE fsv.fornecedor_id = f.id AND sv.nome LIKE ?)
+                      OR EXISTS (SELECT 1 FROM fornecedor_tags ftg JOIN tags tg ON tg.id = ftg.tag_id
+                                 WHERE ftg.fornecedor_id = f.id AND tg.nome LIKE ?))';
         $like = "%$q%";
-        array_push($params, $q . '*', $like, $like, $like, $like, $like, $like);
+        if ($termoBool !== null) $params[] = $termoBool;
+        array_push($params, $like, $like, $like, $like, $like, $like, $like, $like, $like, $like, $like, $like);
     }
 
     if (!empty($_GET['status'])) {

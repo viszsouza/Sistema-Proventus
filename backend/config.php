@@ -7,7 +7,7 @@
  */
 
 // ---- Credenciais do banco ----
-define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_HOST', getenv('DB_HOST') ?: 'srv717.hstgr.io');
 define('DB_NAME', getenv('DB_NAME') ?: 'u355860880_Sistema');
 define('DB_USER', getenv('DB_USER') ?: 'u355860880_Proventus');
 define('DB_PASS', getenv('DB_PASS') ?: 'Proventus@2026');
@@ -65,4 +65,17 @@ function body(): array
     if (!$raw) return [];
     $data = json_decode($raw, true);
     return is_array($data) ? $data : [];
+}
+
+/**
+ * Converte o texto digitado na busca em uma expressão FULLTEXT (modo booleano) que exige TODAS as palavras
+ * ("Som Luz" => "+Som* +Luz*"). Remove operadores especiais digitados pelo usuário e ignora palavras com
+ * menos de 3 letras (o índice FULLTEXT não as indexa). Retorna null se não sobrar nenhuma palavra útil.
+ */
+function termo_busca_booleano(string $q): ?string
+{
+    $limpo = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $q);
+    $palavras = array_filter(preg_split('/\s+/u', trim((string)$limpo)), fn($w) => preg_match('/^.{3,}$/su', $w) === 1);
+    if (!$palavras) return null;
+    return implode(' ', array_map(fn($w) => '+' . $w . '*', $palavras));
 }

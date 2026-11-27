@@ -4,7 +4,6 @@ renderizarLayout('eventos');
 const params = new URLSearchParams(window.location.search);
 const eventoId = params.get('id');
 let clienteSelecionadoId = params.get('cliente_id') ? Number(params.get('cliente_id')) : null;
-let listaFornecedoresCatalogo = [];
 let listaServicosCatalogo = [];
 
 // ---------------- Abas ----------------
@@ -62,24 +61,122 @@ document.getElementById('busca-cliente').addEventListener('input', (e) => {
 });
 
 // ---------------- Fornecedores vinculados (blocos repetíveis) ----------------
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** IDs de fornecedores já escolhidos em outros blocos deste evento (só para sinalizar na lista). */
+function idsFornecedoresEscolhidos(exceto) {
+    return new Set([...document.querySelectorAll('#lista-fornecedores-evento .bloco-repetivel')]
+        .filter(b => b !== exceto && b.dataset.fornecedorId)
+        .map(b => Number(b.dataset.fornecedorId)));
+}
+
+/**
+ * Seletor de fornecedor com busca: lista TODOS os fornecedores cadastrados (paginados, 30 por vez,
+ * com "Carregar mais") e filtra no servidor por nome, razão social, CNPJ, telefone, e-mail etc.
+ */
+function iniciarSeletorFornecedor(bloco, inicial) {
+    const botao = bloco.querySelector('.picker-botao');
+    const painel = bloco.querySelector('.picker-painel');
+    const busca = bloco.querySelector('.picker-busca');
+    const lista = bloco.querySelector('.picker-lista');
+    const rodape = bloco.querySelector('.picker-rodape');
+    const POR_PAGINA = 30;
+    let pagina = 1, termo = '', requisicao = 0, debounce;
+
+    function rotular(nome) {
+        botao.innerHTML = (nome ? `<span>${esc(nome)}</span>` : '<span class="picker-placeholder">Selecione um fornecedor…</span>')
+            + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+    }
+    rotular(inicial.fornecedor_nome);
+
+    function linhaFornecedor(f, jaEscolhidos) {
+        const local = [f.cidade, f.estado].filter(Boolean).join('/');
+        return `
+        <div class="picker-item" data-id="${f.id}" data-nome="${esc(f.nome_fantasia)}">
+            <div>
+                <div style="font-weight:600;">${esc(f.nome_fantasia)} ${jaEscolhidos.has(Number(f.id)) ? '<span class="picker-tag">já neste evento</span>' : ''}</div>
+                <div class="picker-sub">${esc([local, f.categorias].filter(Boolean).join(' · ') || f.razao_social || '—')}</div>
+            </div>
+            <span class="badge ${BADGE_CLASSE[f.status] || ''}">${esc(f.status)}</span>
+        </div>`;
+    }
+
+    async function carregar(reiniciar) {
+        if (reiniciar) { pagina = 1; lista.innerHTML = '<div class="picker-msg">Buscando…</div>'; rodape.innerHTML = ''; }
+        const minhaReq = ++requisicao;
+        const filtros = { pagina, por_pagina: POR_PAGINA, ordenar_por: 'nome_fantasia', direcao: 'ASC' };
+        if (termo) filtros.q = termo;
+        try {
+            const resp = await Api.listarFornecedores(filtros);
+            if (minhaReq !== requisicao) return; // chegou uma busca mais nova; ignora esta
+            const escolhidos = idsFornecedoresEscolhidos(bloco);
+            if (reiniciar) lista.innerHTML = '';
+            if (!resp.itens.length && reiniciar) {
+                lista.innerHTML = `<div class="picker-msg">${termo ? 'Nenhum fornecedor encontrado para essa busca.' : 'Nenhum fornecedor cadastrado ainda.'}</div>`;
+            } else {
+                lista.insertAdjacentHTML('beforeend', resp.itens.map(f => linhaFornecedor(f, escolhidos)).join(''));
+            }
+            const exibidos = lista.querySelectorAll('.picker-item').length;
+            const total = resp.paginacao.total;
+            rodape.innerHTML = `<span>${exibidos} de ${total} fornecedor(es)</span>`
+                + (resp.paginacao.pagina < resp.paginacao.total_paginas ? '<button type="button" class="btn btn-secundario picker-mais">Carregar mais</button>' : '');
+            rodape.querySelector('.picker-mais')?.addEventListener('click', () => { pagina++; carregar(false); });
+        } catch (err) {
+            if (minhaReq === requisicao) lista.innerHTML = `<div class="picker-msg">${esc(err.message)}</div>`;
+        }
+    }
+
+    lista.addEventListener('click', (e) => {
+        const item = e.target.closest('.picker-item');
+        if (!item) return;
+        bloco.dataset.fornecedorId = item.dataset.id;
+        rotular(item.dataset.nome);
+        painel.style.display = 'none';
+    });
+
+    function abrir() {
+        document.querySelectorAll('.picker-painel').forEach(p => { if (p !== painel) p.style.display = 'none'; });
+        painel.style.display = 'block';
+        busca.focus();
+        carregar(true);
+    }
+    botao.addEventListener('click', () => painel.style.display === 'block' ? (painel.style.display = 'none') : abrir());
+    busca.addEventListener('input', () => {
+        clearTimeout(debounce);
+        debounce = setTimeout(() => { termo = busca.value.trim(); carregar(true); }, 300);
+    });
+    busca.addEventListener('keydown', (e) => { if (e.key === 'Escape') painel.style.display = 'none'; });
+
+    bloco.abrirSeletor = abrir;
+}
+
+// Fecha o seletor ao clicar fora dele
+document.addEventListener('click', (e) => {
+    document.querySelectorAll('.picker-painel').forEach(p => {
+        if (p.style.display === 'block' && !p.parentElement.contains(e.target)) p.style.display = 'none';
+    });
+});
+
 function criarBlocoFornecedorEvento(f = {}) {
     const div = document.createElement('div');
     div.className = 'bloco-repetivel';
-    const opcoesFornecedor = listaFornecedoresCatalogo.map(fo =>
-        `<option value="${fo.id}" ${fo.id === f.fornecedor_id ? 'selected' : ''}>${fo.nome_fantasia}</option>`
-    ).join('');
+    div.dataset.fornecedorId = f.fornecedor_id || '';
     const opcoesServico = listaServicosCatalogo.map(s =>
-        `<option value="${s.id}" ${s.id === f.servico_id ? 'selected' : ''}>${s.nome}</option>`
+        `<option value="${s.id}" ${Number(s.id) === Number(f.servico_id) ? 'selected' : ''}>${esc(s.nome)}</option>`
     ).join('');
     div.innerHTML = `
         <button type="button" class="remover">✕</button>
         <div class="linha-form col-2">
             <div class="campo">
                 <label>Fornecedor *</label>
-                <select class="fe-fornecedor">
-                    <option value="">Selecione…</option>
-                    ${opcoesFornecedor}
-                </select>
+                <div class="picker-fornecedor">
+                    <button type="button" class="picker-botao"></button>
+                    <div class="picker-painel" style="display:none;">
+                        <input type="search" class="picker-busca" placeholder="Buscar por nome, cidade, telefone, CNPJ…" autocomplete="off">
+                        <div class="picker-lista"></div>
+                        <div class="picker-rodape"></div>
+                    </div>
+                </div>
             </div>
             <div class="campo">
                 <label>Categoria de serviço (catálogo)</label>
@@ -91,10 +188,10 @@ function criarBlocoFornecedorEvento(f = {}) {
         </div>
         <div class="campo">
             <label>O que esse fornecedor vai fazer neste evento</label>
-            <input type="text" class="fe-servico-prestado" value="${f.servico_prestado || ''}" placeholder="Ex: Buffet completo para 200 convidados, com estação de sobremesas">
+            <input type="text" class="fe-servico-prestado" value="${esc(f.servico_prestado)}" placeholder="Ex: Buffet completo para 200 convidados, com estação de sobremesas">
         </div>
         <div class="linha-form col-2">
-            <div class="campo"><label>Valor acordado (R$)</label><input type="number" step="0.01" min="0" class="fe-valor" value="${f.valor_acordado || ''}"></div>
+            <div class="campo"><label>Valor acordado (R$)</label><input type="number" step="0.01" min="0" class="fe-valor" value="${esc(f.valor_acordado)}"></div>
             <div class="campo">
                 <label>Status</label>
                 <select class="fe-status">
@@ -104,18 +201,21 @@ function criarBlocoFornecedorEvento(f = {}) {
                 </select>
             </div>
         </div>
-        <div class="campo"><label>Observações</label><input type="text" class="fe-observacoes" value="${f.observacoes || ''}"></div>
+        <div class="campo"><label>Observações</label><input type="text" class="fe-observacoes" value="${esc(f.observacoes)}"></div>
     `;
     div.querySelector('.remover').addEventListener('click', () => div.remove());
+    iniciarSeletorFornecedor(div, f);
     return div;
 }
-document.getElementById('add-fornecedor-evento').addEventListener('click', () => {
-    if (!listaFornecedoresCatalogo.length) { toast('Nenhum fornecedor cadastrado ainda. Cadastre fornecedores primeiro.', 'erro'); return; }
-    document.getElementById('lista-fornecedores-evento').appendChild(criarBlocoFornecedorEvento());
+document.getElementById('add-fornecedor-evento').addEventListener('click', (e) => {
+    e.stopPropagation(); // evita que o listener de "clicar fora" feche o seletor recém-aberto
+    const bloco = criarBlocoFornecedorEvento();
+    document.getElementById('lista-fornecedores-evento').appendChild(bloco);
+    bloco.abrirSeletor(); // já abre a lista com busca para escolher o fornecedor
 });
 function coletarFornecedoresEvento() {
     return [...document.querySelectorAll('#lista-fornecedores-evento .bloco-repetivel')].map(b => ({
-        fornecedor_id: Number(b.querySelector('.fe-fornecedor').value) || null,
+        fornecedor_id: Number(b.dataset.fornecedorId) || null,
         servico_id: Number(b.querySelector('.fe-servico-id').value) || null,
         servico_prestado: b.querySelector('.fe-servico-prestado').value.trim(),
         valor_acordado: b.querySelector('.fe-valor').value || null,
@@ -126,13 +226,8 @@ function coletarFornecedoresEvento() {
 
 // ---------------- Carrega catálogos auxiliares ----------------
 async function carregarCatalogosAuxiliares() {
-    const [vendedores, fornecedores, servicos] = await Promise.all([
-        Api.usuarios(),
-        Api.listarFornecedores({ por_pagina: 100, ordenar_por: 'nome_fantasia', direcao: 'ASC' }),
-        Api.servicos(),
-    ]);
-    document.getElementById('vendedor_id').innerHTML += vendedores.itens.map(u => `<option value="${u.id}">${u.nome} (${u.perfil})</option>`).join('');
-    listaFornecedoresCatalogo = fornecedores.itens;
+    const [vendedores, servicos] = await Promise.all([Api.usuarios(), Api.servicos()]);
+    document.getElementById('vendedor_id').innerHTML += vendedores.itens.map(u => `<option value="${u.id}">${esc(u.nome)} (${esc(u.perfil)})</option>`).join('');
     listaServicosCatalogo = servicos.itens;
 }
 
@@ -157,7 +252,7 @@ function preencherFormulario(ev) {
     document.getElementById('lista-fornecedores-evento').innerHTML = '';
     (ev.fornecedores || []).forEach(f => {
         document.getElementById('lista-fornecedores-evento').appendChild(criarBlocoFornecedorEvento({
-            fornecedor_id: f.fornecedor_id, servico_id: f.servico_id, servico_prestado: f.servico_prestado,
+            fornecedor_id: f.fornecedor_id, fornecedor_nome: f.fornecedor_nome, servico_id: f.servico_id, servico_prestado: f.servico_prestado,
             valor_acordado: f.valor_acordado, status: f.status, observacoes: f.observacoes,
         }));
     });
