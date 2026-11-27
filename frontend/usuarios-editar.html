@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Editar Usuários — Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+    .lista-usuarios-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 14px; border-bottom:1px solid var(--border); cursor:pointer; }
+    .lista-usuarios-item:last-child { border-bottom:none; }
+    .lista-usuarios-item:hover { background:var(--surface-2); }
+    .lista-usuarios-item.selecionado { background:var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+    .aviso-form { background:var(--accent-soft); color:var(--accent); border-radius:var(--radius-sm); padding:10px 12px; font-size:13px; margin-bottom:16px; display:none; }
+    .dica { font-size:12px; color:var(--text-muted); margin-top:5px; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <h1 class="pagina-titulo">Editar usuários</h1>
+                    <div class="pagina-subtitulo">Página restrita — acessível apenas por link direto, não aparece no menu.</div>
+                </div>
+                <a href="usuarios-novo.html" class="btn btn-secundario">+ Cadastrar novo usuário</a>
+            </div>
+
+            <div class="card vazio" id="bloqueio-acesso" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+                <div>Somente administradores podem editar usuários.</div>
+            </div>
+
+            <div class="grid-2" id="area-principal" style="align-items:start;">
+                <!-- Lista -->
+                <div class="card" style="padding:0;">
+                    <div style="padding:14px 16px; border-bottom:1px solid var(--border);">
+                        <input type="search" id="busca-usuario" placeholder="Buscar por nome ou e-mail…">
+                    </div>
+                    <div id="lista-usuarios"><div class="carregando"><div class="spinner"></div> Carregando…</div></div>
+                </div>
+
+                <!-- Formulário -->
+                <div class="card" id="card-form">
+                    <div id="form-vazio" class="vazio" style="padding:30px 10px;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+                        <div>Selecione um usuário na lista para editar.</div>
+                    </div>
+
+                    <div id="form-edicao" style="display:none;">
+                        <div class="aviso-form" id="erro-form"></div>
+                        <div class="card-titulo" id="titulo-edicao" style="font-family:var(--font-body);">Editando usuário</div>
+
+                        <div class="campo"><label>Nome completo *</label><input type="text" id="nome"></div>
+                        <div class="campo"><label>E-mail *</label><input type="email" id="email"></div>
+                        <div class="linha-form col-2">
+                            <div class="campo">
+                                <label>Perfil de acesso</label>
+                                <select id="perfil">
+                                    <option value="Visualizador">Visualizador</option>
+                                    <option value="Operacional">Operacional</option>
+                                    <option value="Comercial">Comercial</option>
+                                    <option value="Producao">Produção</option>
+                                    <option value="Financeiro">Financeiro</option>
+                                    <option value="Gerente">Gerente</option>
+                                    <option value="Administrador">Administrador</option>
+                                </select>
+                            </div>
+                            <div class="campo">
+                                <label>Status</label>
+                                <select id="status">
+                                    <option value="Ativo">Ativo</option>
+                                    <option value="Inativo">Inativo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="border-top:1px solid var(--border); margin:6px 0 16px; padding-top:16px;">
+                            <div style="font-weight:700; font-size:13px; margin-bottom:10px;">Trocar senha (opcional)</div>
+                            <div class="linha-form col-2">
+                                <div class="campo"><label>Nova senha</label><input type="password" id="senha" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+                                <div class="campo"><label>Confirmar nova senha</label><input type="password" id="senha2" autocomplete="new-password"></div>
+                            </div>
+                            <div class="dica">Deixe em branco para manter a senha atual. Ao trocar a senha, as sessões abertas desse usuário são encerradas.</div>
+                        </div>
+
+                        <div class="dica" id="info-ultimo-login" style="margin-bottom:14px;"></div>
+                        <button type="button" class="btn btn-primario" id="btn-salvar">Salvar alterações</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script>
+Auth.exigirLogin();
+renderizarLayout(null); // página fora da navegação
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let usuarios = [];
+let selecionadoId = null;
+
+if (Auth.usuario?.perfil !== 'Administrador') {
+    document.getElementById('bloqueio-acesso').style.display = 'block';
+    document.getElementById('area-principal').style.display = 'none';
+} else {
+    carregarLista();
+}
+
+function mostrarErro(msg) {
+    const box = document.getElementById('erro-form');
+    box.textContent = msg;
+    box.style.display = msg ? 'block' : 'none';
+}
+
+function renderizarLista() {
+    const termo = document.getElementById('busca-usuario').value.trim().toLowerCase();
+    const filtrados = usuarios.filter(u => !termo || u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo));
+    document.getElementById('lista-usuarios').innerHTML = filtrados.length
+        ? filtrados.map(u => `
+            <div class="lista-usuarios-item ${u.id === selecionadoId ? 'selecionado' : ''}" data-id="${u.id}">
+                <div>
+                    <div style="font-weight:600; font-size:13.5px;">${esc(u.nome)}</div>
+                    <div style="font-size:12px; color:var(--text-muted);">${esc(u.email)} · ${esc(u.perfil)}</div>
+                </div>
+                <span class="badge ${u.status === 'Ativo' ? 'badge-ativo' : 'badge-inativo'}">${esc(u.status)}</span>
+            </div>`).join('')
+        : '<div class="vazio" style="padding:24px;">Nenhum usuário encontrado.</div>';
+    document.querySelectorAll('.lista-usuarios-item').forEach(el => {
+        el.addEventListener('click', () => selecionar(Number(el.dataset.id)));
+    });
+}
+
+async function carregarLista() {
+    try {
+        const resp = await Api.listarUsuariosAdmin();
+        usuarios = resp.itens.map(u => ({ ...u, id: Number(u.id) }));
+        renderizarLista();
+    } catch (err) {
+        document.getElementById('lista-usuarios').innerHTML = `<div class="vazio">${esc(err.message)}</div>`;
+    }
+}
+
+function selecionar(id) {
+    const u = usuarios.find(x => x.id === id);
+    if (!u) return;
+    selecionadoId = id;
+    mostrarErro('');
+    document.getElementById('form-vazio').style.display = 'none';
+    document.getElementById('form-edicao').style.display = 'block';
+    document.getElementById('titulo-edicao').textContent = `Editando: ${u.nome}`;
+    document.getElementById('nome').value = u.nome;
+    document.getElementById('email').value = u.email;
+    document.getElementById('perfil').value = u.perfil;
+    document.getElementById('status').value = u.status;
+    document.getElementById('senha').value = '';
+    document.getElementById('senha2').value = '';
+    document.getElementById('info-ultimo-login').textContent = u.ultimo_login
+        ? `Último login: ${new Date(u.ultimo_login.replace(' ', 'T')).toLocaleString('pt-BR')}`
+        : 'Este usuário ainda não fez login.';
+    renderizarLista();
+}
+
+document.getElementById('busca-usuario').addEventListener('input', renderizarLista);
+
+document.getElementById('btn-salvar').addEventListener('click', async () => {
+    mostrarErro('');
+    const senha = document.getElementById('senha').value;
+    const senha2 = document.getElementById('senha2').value;
+    if (senha !== senha2) { mostrarErro('A confirmação da senha não confere.'); return; }
+    if (senha && senha.length < 8) { mostrarErro('A nova senha precisa ter pelo menos 8 caracteres.'); return; }
+
+    const payload = {
+        nome: document.getElementById('nome').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        perfil: document.getElementById('perfil').value,
+        status: document.getElementById('status').value,
+    };
+    if (senha) payload.senha = senha;
+    if (!payload.nome || !payload.email) { mostrarErro('Nome e e-mail são obrigatórios.'); return; }
+
+    const btn = document.getElementById('btn-salvar');
+    btn.disabled = true;
+    btn.textContent = 'Salvando…';
+    try {
+        const resp = await Api.atualizarUsuario(selecionadoId, payload);
+        toast(resp.senha_alterada ? 'Usuário atualizado e senha alterada.' : 'Usuário atualizado com sucesso.');
+
+        // Se o admin editou a própria conta, mantém os dados do topo em sincronia
+        if (selecionadoId === Number(Auth.usuario?.id)) {
+            Auth.usuario = { ...Auth.usuario, nome: payload.nome, email: payload.email, perfil: payload.perfil };
+        }
+        document.getElementById('senha').value = '';
+        document.getElementById('senha2').value = '';
+        await carregarLista();
+        selecionar(selecionadoId);
+    } catch (err) {
+        mostrarErro(err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar alterações';
+    }
+});
+</script>
+</body>
+</html>

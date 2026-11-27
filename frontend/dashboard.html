@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — Gestão de Fornecedores Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <h1 class="pagina-titulo">Dashboard</h1>
+                    <div class="pagina-subtitulo">Visão geral da base de fornecedores</div>
+                </div>
+                <a href="fornecedor-form.html" class="btn btn-primario">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                    Novo fornecedor
+                </a>
+            </div>
+
+            <div id="carregando" class="carregando"><div class="spinner"></div> Carregando indicadores…</div>
+            <div id="conteudo-dashboard" style="display:none;">
+
+                <div class="grid-kpi" id="grid-kpi"></div>
+
+                <div id="secao-negocio" style="display:none;">
+                    <h3 style="font-size:16px; margin: 8px 0 14px;">Visão de negócio</h3>
+                    <div class="grid-kpi" id="grid-kpi-negocio" style="margin-bottom:18px;"></div>
+                    <div class="grid-2" style="margin-bottom:16px;">
+                        <div class="card">
+                            <div class="card-titulo">Funil de eventos</div>
+                            <div id="grafico-funil-eventos"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-titulo">Próximos eventos</div>
+                            <div id="lista-proximos-eventos"></div>
+                        </div>
+                    </div>
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-titulo">Ranking de vendedores (faturamento)</div>
+                        <div id="lista-ranking-vendedores"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:16px;">
+                    <div class="card">
+                        <div class="card-titulo">Fornecedores por categoria</div>
+                        <div id="grafico-categoria"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-titulo">Fornecedores por estado</div>
+                        <div id="grafico-estado"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2" style="margin-bottom:16px;">
+                    <div class="card">
+                        <div class="card-titulo">Crescimento de cadastros (12 meses)</div>
+                        <div id="grafico-crescimento"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-titulo">Top cidades</div>
+                        <div id="grafico-cidade"></div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-titulo">Últimos cadastros</div>
+                        <div id="lista-ultimos"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-titulo">Ranking — mais bem avaliados</div>
+                        <div id="lista-ranking"></div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script>
+Auth.exigirLogin();
+renderizarLayout('dashboard');
+
+function barraHorizontal(itens, chaveLabel, chaveValor, corVar = '--accent') {
+    if (!itens.length) return '<div class="vazio" style="padding:24px;">Sem dados suficientes ainda.</div>';
+    const max = Math.max(...itens.map(i => Number(i[chaveValor])));
+    return itens.map(i => {
+        const pct = max ? (Number(i[chaveValor]) / max * 100) : 0;
+        return `
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:13px;">
+            <div style="width:110px; flex-shrink:0; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${i[chaveLabel] || 'Não informado'}</div>
+            <div style="flex:1; background:var(--surface-2); border-radius:5px; height:16px; overflow:hidden;">
+                <div style="width:${pct}%; height:100%; background:var(${corVar}); border-radius:5px;"></div>
+            </div>
+            <div style="width:28px; text-align:right; font-weight:600;" class="mono">${i[chaveValor]}</div>
+        </div>`;
+    }).join('');
+}
+
+function graficoLinha(pontos) {
+    if (!pontos.length) return '<div class="vazio" style="padding:24px;">Sem dados suficientes ainda.</div>';
+    const largura = 560, altura = 140, pad = 24;
+    const max = Math.max(...pontos.map(p => Number(p.total)), 1);
+    const passoX = (largura - pad * 2) / Math.max(pontos.length - 1, 1);
+    const coords = pontos.map((p, i) => {
+        const x = pad + i * passoX;
+        const y = altura - pad - (Number(p.total) / max) * (altura - pad * 2);
+        return [x, y];
+    });
+    const linha = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0]},${c[1]}`).join(' ');
+    const area = `${linha} L${coords[coords.length - 1][0]},${altura - pad} L${coords[0][0]},${altura - pad} Z`;
+    const pontosSvg = coords.map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="3" fill="var(--accent)" />`).join('');
+    const rotulos = pontos.map((p, i) => `<text x="${coords[i][0]}" y="${altura - 4}" font-size="9" fill="var(--text-muted)" text-anchor="middle">${p.mes.slice(5)}</text>`).join('');
+    return `<svg viewBox="0 0 ${largura} ${altura}" style="width:100%; height:${altura}px;">
+        <path d="${area}" fill="var(--accent-soft)" stroke="none"/>
+        <path d="${linha}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+        ${pontosSvg}${rotulos}
+    </svg>`;
+}
+
+(async function iniciar() {
+    try {
+        const d = await Api.dashboard();
+        const kpis = [
+            { rotulo: 'Total de fornecedores', valor: d.indicadores.total, acento: true },
+            { rotulo: 'Ativos', valor: d.indicadores.ativos },
+            { rotulo: 'Inativos', valor: d.indicadores.inativos },
+            { rotulo: 'Pendentes / negociação', valor: d.indicadores.pendentes },
+            { rotulo: 'Favoritos', valor: d.indicadores.favoritos },
+            { rotulo: 'Novos este mês', valor: d.indicadores.novos_no_mes },
+            { rotulo: 'Avaliação média geral', valor: d.indicadores.avaliacao_media_geral ?? '—' },
+        ];
+        document.getElementById('grid-kpi').innerHTML = kpis.map(k => `
+            <div class="kpi ${k.acento ? 'acento' : ''}">
+                <div class="kpi-rotulo">${k.rotulo}</div>
+                <div class="kpi-valor">${k.valor}</div>
+            </div>`).join('');
+
+        document.getElementById('grafico-categoria').innerHTML = barraHorizontal(d.graficos.por_categoria, 'categoria', 'total');
+        document.getElementById('grafico-estado').innerHTML = barraHorizontal(d.graficos.por_estado, 'estado', 'total', '--info');
+        document.getElementById('grafico-cidade').innerHTML = barraHorizontal(d.graficos.por_cidade, 'cidade', 'total', '--success');
+        document.getElementById('grafico-crescimento').innerHTML = graficoLinha(d.graficos.crescimento_cadastros);
+
+        // ---- Visão de negócio (clientes/eventos) — só aparece se a Fase 2 estiver instalada ----
+        if (d.negocio) {
+            document.getElementById('secao-negocio').style.display = 'block';
+            const n = d.negocio.indicadores;
+            const kpisNegocio = [
+                { rotulo: 'Clientes', valor: n.total_clientes },
+                { rotulo: 'Novos clientes (mês)', valor: n.novos_clientes_no_mes },
+                { rotulo: 'Eventos em aberto', valor: n.eventos_ativos },
+                { rotulo: 'Faturamento (vendido)', valor: formatarMoeda(n.faturamento_confirmado), acento: true },
+                { rotulo: 'Já recebido', valor: formatarMoeda(n.total_recebido) },
+                { rotulo: 'Ticket médio', valor: n.ticket_medio ? formatarMoeda(n.ticket_medio) : '—' },
+            ];
+            document.getElementById('grid-kpi-negocio').innerHTML = kpisNegocio.map(k => `
+                <div class="kpi ${k.acento ? 'acento' : ''}">
+                    <div class="kpi-rotulo">${k.rotulo}</div>
+                    <div class="kpi-valor" style="font-size:24px;">${k.valor}</div>
+                </div>`).join('');
+
+            document.getElementById('grafico-funil-eventos').innerHTML = barraHorizontal(
+                d.negocio.funil_eventos.map(f => ({ status: f.status, total: f.total })), 'status', 'total', '--info'
+            );
+
+            document.getElementById('lista-proximos-eventos').innerHTML = d.negocio.proximos_eventos.length
+                ? d.negocio.proximos_eventos.map(ev => `
+                    <a href="evento-form.html?id=${ev.id}" style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); font-size:13px;">
+                        <span>${ev.nome_evento}<span style="color:var(--text-muted);"> — ${ev.cliente_nome}</span></span>
+                        <span class="mono" style="color:var(--text-muted);">${formatarData(ev.data_evento)}</span>
+                    </a>`).join('')
+                : '<div class="vazio" style="padding:24px;">Nenhum evento agendado nos próximos dias.</div>';
+
+            document.getElementById('lista-ranking-vendedores').innerHTML = d.negocio.ranking_vendedores.length
+                ? d.negocio.ranking_vendedores.map((v, i) => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px;">
+                        <span>${i + 1}. ${v.nome}<span style="color:var(--text-muted);"> — ${v.qtd_eventos} evento(s)</span></span>
+                        <span class="mono" style="color:var(--accent); font-weight:600;">${formatarMoeda(v.total_vendido)}</span>
+                    </div>`).join('')
+                : '<div class="vazio" style="padding:24px;">Nenhuma venda confirmada ainda.</div>';
+        }
+
+        document.getElementById('lista-ultimos').innerHTML = d.ultimos_cadastros.length
+            ? d.ultimos_cadastros.map(f => `
+                <a href="fornecedor-form.html?id=${f.id}" style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); font-size:13px;">
+                    <span>${f.nome_fantasia}</span>
+                    <span class="badge ${BADGE_CLASSE[f.status] || ''}">${f.status}</span>
+                </a>`).join('')
+            : '<div class="vazio" style="padding:24px;">Nenhum fornecedor cadastrado ainda.</div>';
+
+        document.getElementById('lista-ranking').innerHTML = d.ranking_mais_bem_avaliados.length
+            ? d.ranking_mais_bem_avaliados.map((f, i) => `
+                <a href="fornecedor-form.html?id=${f.id}" style="display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); font-size:13px;">
+                    <span>${i + 1}. ${f.nome_fantasia}</span>
+                    <span class="mono" style="color:var(--accent); font-weight:600;">★ ${f.media}</span>
+                </a>`).join('')
+            : '<div class="vazio" style="padding:24px;">Nenhuma avaliação registrada ainda.</div>';
+
+        document.getElementById('carregando').style.display = 'none';
+        document.getElementById('conteudo-dashboard').style.display = 'block';
+    } catch (err) {
+        toast(err.message, 'erro');
+        document.getElementById('carregando').innerHTML = `<div class="vazio">${err.message}</div>`;
+    }
+})();
+</script>
+</body>
+</html>

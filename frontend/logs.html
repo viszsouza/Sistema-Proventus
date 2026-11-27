@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logs de Auditoria — Gestão de Fornecedores Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+    .barra-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; align-items: center; }
+    .barra-filtros select, .barra-filtros input { width: auto; min-width: 150px; }
+    .tag-acao { font-family: var(--font-mono); font-size: 11.5px; padding: 3px 8px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
+    .tag-entidade { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <h1 class="pagina-titulo">Logs de auditoria</h1>
+                    <div class="pagina-subtitulo" id="contador-resultados">Carregando…</div>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom:18px;">
+                <div class="barra-filtros">
+                    <select id="f-usuario"><option value="">Todos os usuários</option></select>
+                    <select id="f-entidade">
+                        <option value="">Todas as entidades</option>
+                        <option value="fornecedor">Fornecedores</option>
+                        <option value="cliente">Clientes</option>
+                        <option value="evento">Eventos</option>
+                        <option value="usuario">Usuários</option>
+                    </select>
+                    <input type="text" id="f-acao" placeholder="Filtrar por ação (ex: criar, editar, login…)" style="min-width:220px;">
+                    <input type="date" id="f-data-inicio" title="De">
+                    <input type="date" id="f-data-fim" title="Até">
+                </div>
+            </div>
+
+            <div id="carregando" class="carregando"><div class="spinner"></div> Buscando logs…</div>
+
+            <div class="card" id="card-tabela" style="display:none; padding:0;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Quando</th>
+                            <th>Usuário</th>
+                            <th>Ação</th>
+                            <th>Entidade</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpo-tabela"></tbody>
+                </table>
+            </div>
+
+            <div id="vazio-resultado" class="vazio card" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12h6M9 16h6M9 8h6M5 21V5a2 2 0 012-2h7l5 5v13a2 2 0 01-2 2H7a2 2 0 01-2-2z"/></svg>
+                <div>Nenhum registro encontrado com esses filtros.</div>
+            </div>
+
+            <div class="paginacao" id="paginacao" style="display:none;">
+                <div id="info-paginacao"></div>
+                <div class="btns">
+                    <button class="btn btn-secundario" id="btn-anterior">Anterior</button>
+                    <button class="btn btn-secundario" id="btn-proximo">Próxima</button>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script>
+Auth.exigirLogin();
+renderizarLayout('logs');
+
+let paginaAtual = 1;
+
+const ROTULO_ENTIDADE = { fornecedor: 'Fornecedor', cliente: 'Cliente', evento: 'Evento', usuario: 'Usuário' };
+
+async function carregarUsuarios() {
+    try {
+        const resp = await Api.usuarios();
+        document.getElementById('f-usuario').innerHTML += resp.itens.map(u => `<option value="${u.id}">${u.nome}</option>`).join('');
+    } catch (e) { /* opcional */ }
+}
+
+function montarLinha(l) {
+    const dataHora = new Date(l.created_at.replace(' ', 'T'));
+    return `
+    <tr>
+        <td style="white-space:nowrap; font-size:12.5px; color:var(--text-muted);">${dataHora.toLocaleDateString('pt-BR')} às ${dataHora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</td>
+        <td>
+            <div style="font-weight:600; font-size:13px;">${l.usuario_nome || 'Sistema'}</div>
+            <div style="font-size:11.5px; color:var(--text-muted);">${l.usuario_perfil || ''}</div>
+        </td>
+        <td><span class="tag-acao">${l.acao}</span></td>
+        <td>${l.entidade ? `<span class="tag-entidade">${ROTULO_ENTIDADE[l.entidade] || l.entidade}</span> ${l.entidade_id ? '#' + l.entidade_id : ''}` : '—'}</td>
+        <td style="color:var(--text-muted); font-size:12px;" class="mono">${l.ip || '—'}</td>
+    </tr>`;
+}
+
+async function buscar() {
+    document.getElementById('carregando').style.display = 'flex';
+    document.getElementById('card-tabela').style.display = 'none';
+    document.getElementById('vazio-resultado').style.display = 'none';
+    document.getElementById('paginacao').style.display = 'none';
+
+    const filtros = {
+        pagina: paginaAtual, por_pagina: 40,
+        usuario_id: document.getElementById('f-usuario').value,
+        entidade: document.getElementById('f-entidade').value,
+        acao: document.getElementById('f-acao').value.trim(),
+        data_inicio: document.getElementById('f-data-inicio').value,
+        data_fim: document.getElementById('f-data-fim').value,
+    };
+    Object.keys(filtros).forEach(k => !filtros[k] && delete filtros[k]);
+
+    try {
+        const resp = await Api.logs(filtros);
+        document.getElementById('carregando').style.display = 'none';
+        document.getElementById('contador-resultados').textContent = `${resp.paginacao.total} registro(s) encontrado(s)`;
+
+        if (!resp.itens.length) {
+            document.getElementById('vazio-resultado').style.display = 'block';
+            return;
+        }
+        document.getElementById('corpo-tabela').innerHTML = resp.itens.map(montarLinha).join('');
+        document.getElementById('card-tabela').style.display = 'block';
+
+        document.getElementById('paginacao').style.display = 'flex';
+        document.getElementById('info-paginacao').textContent = `Página ${resp.paginacao.pagina} de ${resp.paginacao.total_paginas}`;
+        document.getElementById('btn-anterior').disabled = resp.paginacao.pagina <= 1;
+        document.getElementById('btn-proximo').disabled = resp.paginacao.pagina >= resp.paginacao.total_paginas;
+    } catch (err) {
+        document.getElementById('carregando').style.display = 'none';
+        toast(err.message, 'erro');
+    }
+}
+
+['f-usuario', 'f-entidade', 'f-data-inicio', 'f-data-fim'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { paginaAtual = 1; buscar(); });
+});
+let debounceAcao;
+document.getElementById('f-acao').addEventListener('input', () => {
+    clearTimeout(debounceAcao);
+    debounceAcao = setTimeout(() => { paginaAtual = 1; buscar(); }, 350);
+});
+document.getElementById('btn-anterior').addEventListener('click', () => { paginaAtual--; buscar(); });
+document.getElementById('btn-proximo').addEventListener('click', () => { paginaAtual++; buscar(); });
+
+carregarUsuarios();
+buscar();
+</script>
+</body>
+</html>

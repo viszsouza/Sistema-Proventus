@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="titulo-pagina">Novo Evento — Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+    .selecao-cliente-resultado { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 8px; max-height: 220px; overflow-y: auto; }
+    .selecao-cliente-item { padding: 10px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
+    .selecao-cliente-item:last-child { border-bottom: none; }
+    .selecao-cliente-item:hover { background: var(--surface-2); }
+    .cliente-selecionado { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--accent-soft); border-radius: var(--radius-sm); border: 1px solid var(--accent); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <a href="eventos.html" style="font-size:12px; color:var(--text-muted); text-decoration:none;">&larr; Voltar para eventos</a>
+                    <h1 class="pagina-titulo" id="titulo-form" style="margin-top:6px;">Novo evento</h1>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-perigo" id="btn-excluir" style="display:none;">Excluir</button>
+                    <button class="btn btn-primario" id="btn-salvar">Salvar evento</button>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <div class="tab ativa" data-tab="basicos">Dados do evento</div>
+                <div class="tab" data-tab="fornecedores">Fornecedores vinculados</div>
+                <div class="tab" data-tab="historico">Histórico</div>
+            </div>
+
+            <form id="form-evento">
+                <!-- ===== DADOS DO EVENTO ===== -->
+                <div class="painel-tab ativa" data-painel="basicos">
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-titulo">Cliente</div>
+                        <div id="area-cliente">
+                            <input type="search" id="busca-cliente" placeholder="Buscar cliente por nome…">
+                            <div class="selecao-cliente-resultado" id="resultado-busca-cliente" style="display:none;"></div>
+                        </div>
+                        <div id="cliente-selecionado-box" style="display:none; margin-top:10px;">
+                            <div class="cliente-selecionado">
+                                <div>
+                                    <div style="font-weight:700;" id="cliente-selecionado-nome"></div>
+                                    <div style="font-size:12px; color:var(--text-muted);" id="cliente-selecionado-contato"></div>
+                                </div>
+                                <button type="button" class="btn btn-fantasma" id="btn-trocar-cliente">Trocar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="linha-form col-2">
+                            <div class="campo"><label>Nome do evento *</label><input type="text" id="nome_evento" placeholder="Ex: Casamento Ana &amp; Pedro" required></div>
+                            <div class="campo"><label>Tipo de evento</label><input type="text" id="tipo_evento" placeholder="Casamento, aniversário, corporativo…"></div>
+                        </div>
+                        <div class="linha-form col-2">
+                            <div class="campo">
+                                <label>Vendedor responsável</label>
+                                <select id="vendedor_id"><option value="">—</option></select>
+                            </div>
+                            <div class="campo">
+                                <label>Status</label>
+                                <select id="status">
+                                    <option value="Orcamento">Orçamento</option>
+                                    <option value="Confirmado">Confirmado</option>
+                                    <option value="Em andamento">Em andamento</option>
+                                    <option value="Concluido">Concluído</option>
+                                    <option value="Cancelado">Cancelado</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Data do evento</label><input type="date" id="data_evento"></div>
+                            <div class="campo"><label>Hora de início</label><input type="time" id="hora_inicio"></div>
+                            <div class="campo"><label>Hora de término</label><input type="time" id="hora_fim"></div>
+                        </div>
+                        <div class="linha-form col-2">
+                            <div class="campo"><label>Local do evento</label><input type="text" id="local_evento"></div>
+                            <div class="campo"><label>Qtd. de convidados</label><input type="number" id="qtd_convidados" min="0"></div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Cidade</label><input type="text" id="cidade"></div>
+                            <div class="campo">
+                                <label>Estado</label>
+                                <select id="estado">
+                                    <option value="">—</option>
+                                    <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option>
+                                    <option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option>
+                                    <option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option>
+                                    <option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option>
+                                    <option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option>
+                                    <option>SE</option><option>TO</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="linha-form col-2">
+                            <div class="campo"><label>Valor total (R$)</label><input type="number" id="valor_total" step="0.01" min="0"></div>
+                            <div class="campo"><label>Valor já pago (R$)</label><input type="number" id="valor_pago" step="0.01" min="0"></div>
+                        </div>
+                        <div class="campo"><label>Descrição / observações</label><textarea id="descricao" rows="4"></textarea></div>
+                    </div>
+                </div>
+
+                <!-- ===== FORNECEDORES VINCULADOS ===== -->
+                <div class="painel-tab" data-painel="fornecedores">
+                    <div class="card">
+                        <div class="card-titulo">Fornecedores deste evento<button type="button" class="btn btn-secundario" id="add-fornecedor-evento">+ Vincular fornecedor</button></div>
+                        <div class="pagina-subtitulo" style="margin-bottom:12px;">Para cada fornecedor, detalhe qual serviço específico ele vai prestar neste evento.</div>
+                        <div id="lista-fornecedores-evento"></div>
+                    </div>
+                </div>
+
+                <!-- ===== HISTÓRICO ===== -->
+                <div class="painel-tab" data-painel="historico">
+                    <div class="card">
+                        <div class="card-titulo">Histórico de alterações</div>
+                        <div id="lista-historico"><div class="vazio" style="padding:20px;">Nenhum histórico ainda.</div></div>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script src="assets/js/evento-form.js?v=4"></script>
+</body>
+</html>

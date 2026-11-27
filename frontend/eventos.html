@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eventos — Gestão de Fornecedores Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+    .barra-filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; align-items: center; }
+    .barra-filtros select, .barra-filtros input { width: auto; min-width: 150px; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <h1 class="pagina-titulo">Eventos</h1>
+                    <div class="pagina-subtitulo" id="contador-resultados">Carregando…</div>
+                </div>
+                <a href="evento-form.html" class="btn btn-primario">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                    Novo evento
+                </a>
+            </div>
+
+            <div class="card" style="margin-bottom:18px;">
+                <div class="barra-filtros">
+                    <input type="search" id="f-busca" placeholder="Buscar por nome do evento…" style="min-width:240px; flex:1;">
+                    <select id="f-status">
+                        <option value="">Todos os status</option>
+                        <option value="Orcamento">Orçamento</option>
+                        <option value="Confirmado">Confirmado</option>
+                        <option value="Em_andamento">Em andamento</option>
+                        <option value="Concluido">Concluído</option>
+                        <option value="Cancelado">Cancelado</option>
+                    </select>
+                    <select id="f-vendedor"><option value="">Todos vendedores</option></select>
+                </div>
+            </div>
+
+            <div id="carregando" class="carregando"><div class="spinner"></div> Buscando eventos…</div>
+
+            <div class="card" id="card-tabela" style="display:none; padding:0;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Evento</th>
+                            <th>Cliente</th>
+                            <th>Data</th>
+                            <th>Status</th>
+                            <th>Vendedor</th>
+                            <th>Fornecedores</th>
+                            <th>Valor total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpo-tabela"></tbody>
+                </table>
+            </div>
+
+            <div id="vazio-resultado" class="vazio card" style="display:none;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                <div>Nenhum evento encontrado com esses filtros.</div>
+            </div>
+
+            <div class="paginacao" id="paginacao" style="display:none;">
+                <div id="info-paginacao"></div>
+                <div class="btns">
+                    <button class="btn btn-secundario" id="btn-anterior">Anterior</button>
+                    <button class="btn btn-secundario" id="btn-proximo">Próxima</button>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script>
+Auth.exigirLogin();
+renderizarLayout('eventos');
+
+let paginaAtual = 1;
+
+async function carregarVendedores() {
+    try {
+        const resp = await Api.usuarios();
+        document.getElementById('f-vendedor').innerHTML += resp.itens.map(u => `<option value="${u.id}">${u.nome}</option>`).join('');
+    } catch (e) { /* opcional */ }
+}
+
+function montarLinha(ev) {
+    return `
+    <tr class="linha-clicavel" data-id="${ev.id}">
+        <td style="font-weight:600;">${ev.nome_evento}<div style="color:var(--text-muted); font-size:12px; font-weight:400;">${ev.tipo_evento || ''}</div></td>
+        <td>${ev.cliente_nome}</td>
+        <td>${ev.data_evento ? formatarData(ev.data_evento) : '—'}</td>
+        <td><span class="badge ${BADGE_EVENTO[ev.status] || ''}">${ev.status}</span></td>
+        <td style="color:var(--text-muted); font-size:12.5px;">${ev.vendedor_nome || '—'}</td>
+        <td class="mono">${ev.qtd_fornecedores}</td>
+        <td class="mono">${formatarMoeda(ev.valor_total)}</td>
+    </tr>`;
+}
+
+async function buscar() {
+    document.getElementById('carregando').style.display = 'flex';
+    document.getElementById('card-tabela').style.display = 'none';
+    document.getElementById('vazio-resultado').style.display = 'none';
+    document.getElementById('paginacao').style.display = 'none';
+
+    const filtros = {
+        pagina: paginaAtual, por_pagina: 20,
+        q: document.getElementById('f-busca').value.trim(),
+        status: document.getElementById('f-status').value,
+        vendedor_id: document.getElementById('f-vendedor').value,
+    };
+    Object.keys(filtros).forEach(k => !filtros[k] && delete filtros[k]);
+
+    try {
+        const resp = await Api.listarEventos(filtros);
+        document.getElementById('carregando').style.display = 'none';
+        document.getElementById('contador-resultados').textContent = `${resp.paginacao.total} evento(s) encontrado(s)`;
+
+        if (!resp.itens.length) {
+            document.getElementById('vazio-resultado').style.display = 'block';
+            return;
+        }
+        document.getElementById('corpo-tabela').innerHTML = resp.itens.map(montarLinha).join('');
+        document.getElementById('card-tabela').style.display = 'block';
+        document.querySelectorAll('tr[data-id]').forEach(tr => {
+            tr.addEventListener('click', () => window.location.href = `evento-form.html?id=${tr.dataset.id}`);
+        });
+
+        document.getElementById('paginacao').style.display = 'flex';
+        document.getElementById('info-paginacao').textContent = `Página ${resp.paginacao.pagina} de ${resp.paginacao.total_paginas}`;
+        document.getElementById('btn-anterior').disabled = resp.paginacao.pagina <= 1;
+        document.getElementById('btn-proximo').disabled = resp.paginacao.pagina >= resp.paginacao.total_paginas;
+    } catch (err) {
+        document.getElementById('carregando').style.display = 'none';
+        toast(err.message, 'erro');
+    }
+}
+
+let debounceBusca;
+document.getElementById('f-busca').addEventListener('input', () => {
+    clearTimeout(debounceBusca);
+    debounceBusca = setTimeout(() => { paginaAtual = 1; buscar(); }, 350);
+});
+['f-status', 'f-vendedor'].forEach(id => document.getElementById(id).addEventListener('change', () => { paginaAtual = 1; buscar(); }));
+document.getElementById('btn-anterior').addEventListener('click', () => { paginaAtual--; buscar(); });
+document.getElementById('btn-proximo').addEventListener('click', () => { paginaAtual++; buscar(); });
+
+carregarVendedores();
+buscar();
+</script>
+</body>
+</html>

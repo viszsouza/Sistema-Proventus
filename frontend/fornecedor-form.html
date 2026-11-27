@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="titulo-pagina">Novo Fornecedor — Proventus</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <div id="layout-sidebar"></div>
+    <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div id="layout-topbar"></div>
+        <main class="conteudo">
+            <div class="pagina-cabecalho">
+                <div>
+                    <a href="fornecedores.html" style="font-size:12px; color:var(--text-muted); text-decoration:none;">&larr; Voltar para fornecedores</a>
+                    <h1 class="pagina-titulo" id="titulo-form" style="margin-top:6px;">Novo fornecedor</h1>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-perigo" id="btn-excluir" style="display:none;">Excluir</button>
+                    <button class="btn btn-primario" id="btn-salvar">Salvar fornecedor</button>
+                </div>
+            </div>
+
+            <div class="tabs">
+                <div class="tab ativa" data-tab="basicos">Dados básicos</div>
+                <div class="tab" data-tab="contatos">Contatos</div>
+                <div class="tab" data-tab="endereco">Endereço</div>
+                <div class="tab" data-tab="redes">Redes sociais</div>
+                <div class="tab" data-tab="comercial">Comercial</div>
+                <div class="tab" data-tab="classificacao">Categorias, serviços e tags</div>
+                <div class="tab" data-tab="avaliacoes">Avaliações</div>
+                <div class="tab" data-tab="eventos">Eventos</div>
+                <div class="tab" data-tab="historico">Histórico</div>
+            </div>
+
+            <form id="form-fornecedor">
+                <!-- ===== DADOS BÁSICOS ===== -->
+                <div class="painel-tab ativa" data-painel="basicos">
+                    <div class="card">
+                        <div class="linha-form col-2">
+                            <div class="campo"><label>Nome fantasia *</label><input type="text" id="nome_fantasia" required></div>
+                            <div class="campo"><label>Razão social</label><input type="text" id="razao_social"></div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>CPF/CNPJ</label><input type="text" id="cpf_cnpj" placeholder="00.000.000/0000-00"></div>
+                            <div class="campo"><label>Inscrição estadual</label><input type="text" id="inscricao_estadual"></div>
+                            <div class="campo"><label>Inscrição municipal</label><input type="text" id="inscricao_municipal"></div>
+                        </div>
+                        <div class="linha-form col-2">
+                            <div class="campo">
+                                <label>Status</label>
+                                <select id="status">
+                                    <option value="Em negociacao">Em negociação</option>
+                                    <option value="Ativo">Ativo</option>
+                                    <option value="Inativo">Inativo</option>
+                                    <option value="Suspenso">Suspenso</option>
+                                    <option value="Parceiro Oficial">Parceiro Oficial</option>
+                                    <option value="Fornecedor Premium">Fornecedor Premium</option>
+                                </select>
+                            </div>
+                            <div class="campo">
+                                <label>Favorito</label>
+                                <label class="filtro-favoritos" style="width:fit-content; margin-top:2px;">
+                                    <input type="checkbox" id="favorito" style="width:auto;"> Marcar como favorito
+                                </label>
+                            </div>
+                        </div>
+                        <div class="campo"><label>Observações gerais</label><textarea id="observacoes" rows="4"></textarea></div>
+                    </div>
+                </div>
+
+                <!-- ===== CONTATOS ===== -->
+                <div class="painel-tab" data-painel="contatos">
+                    <div class="card">
+                        <div class="card-titulo">Contatos<button type="button" class="btn btn-secundario" id="add-contato">+ Adicionar contato</button></div>
+                        <div id="lista-contatos"></div>
+                    </div>
+                </div>
+
+                <!-- ===== ENDEREÇO ===== -->
+                <div class="painel-tab" data-painel="endereco">
+                    <div class="card">
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>CEP</label><input type="text" id="cep" placeholder="00000-000"></div>
+                            <div class="campo" style="grid-column: span 2;"><label>Rua</label><input type="text" id="rua"></div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Número</label><input type="text" id="numero"></div>
+                            <div class="campo"><label>Complemento</label><input type="text" id="complemento"></div>
+                            <div class="campo"><label>Bairro</label><input type="text" id="bairro"></div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Cidade</label><input type="text" id="cidade"></div>
+                            <div class="campo">
+                                <label>Estado</label>
+                                <select id="estado">
+                                    <option value="">—</option>
+                                    <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option>
+                                    <option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option>
+                                    <option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option>
+                                    <option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option>
+                                    <option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option>
+                                    <option>SE</option><option>TO</option>
+                                </select>
+                            </div>
+                            <div class="campo"><label>País</label><input type="text" id="pais" value="Brasil"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== REDES SOCIAIS ===== -->
+                <div class="painel-tab" data-painel="redes">
+                    <div class="card">
+                        <div class="card-titulo">Redes sociais e links<button type="button" class="btn btn-secundario" id="add-rede">+ Adicionar link</button></div>
+                        <div id="lista-redes"></div>
+                    </div>
+                </div>
+
+                <!-- ===== COMERCIAL ===== -->
+                <div class="painel-tab" data-painel="comercial">
+                    <div class="card">
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Tempo de mercado</label><input type="text" id="tempo_mercado" placeholder="Ex: 10 anos"></div>
+                            <div class="campo"><label>Qtd. de funcionários</label><input type="number" id="qtd_funcionarios" min="0"></div>
+                            <div class="campo"><label>Capacidade de atendimento</label><input type="text" id="capacidade_atendimento" placeholder="Ex: até 3 eventos simultâneos"></div>
+                        </div>
+                        <div class="linha-form col-3">
+                            <div class="campo"><label>Área de atuação</label><input type="text" id="area_atuacao"></div>
+                            <div class="campo"><label>Região atendida</label><input type="text" id="regiao_atendida"></div>
+                            <div class="campo"><label>Raio de atendimento (km)</label><input type="number" id="raio_atendimento_km" min="0"></div>
+                        </div>
+                        <div class="linha-form col-4">
+                            <div class="campo"><label>Valor mínimo (R$)</label><input type="number" id="valor_minimo" step="0.01" min="0"></div>
+                            <div class="campo"><label>Valor médio (R$)</label><input type="number" id="valor_medio" step="0.01" min="0"></div>
+                            <div class="campo"><label>Valor máximo (R$)</label><input type="number" id="valor_maximo" step="0.01" min="0"></div>
+                            <div class="campo">
+                                <label>Forma de cobrança</label>
+                                <select id="forma_cobranca">
+                                    <option value="">—</option>
+                                    <option value="Hora">Hora</option>
+                                    <option value="Diaria">Diária</option>
+                                    <option value="Evento">Evento</option>
+                                    <option value="Mensal">Mensal</option>
+                                    <option value="Outro">Outro</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== CLASSIFICAÇÃO ===== -->
+                <div class="painel-tab" data-painel="classificacao">
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-titulo">Categorias</div>
+                        <div class="chip-lista" id="chips-categorias"></div>
+                        <div style="margin-top:12px; display:flex; gap:8px;">
+                            <input type="text" id="nova-categoria" placeholder="Nova categoria…" style="max-width:220px;">
+                            <button type="button" class="btn btn-secundario" id="add-categoria">Adicionar ao catálogo</button>
+                        </div>
+                    </div>
+                    <div class="card" style="margin-bottom:16px;">
+                        <div class="card-titulo">Serviços prestados</div>
+                        <div class="chip-lista" id="chips-servicos"></div>
+                        <div style="margin-top:12px; display:flex; gap:8px;">
+                            <input type="text" id="novo-servico" placeholder="Novo serviço…" style="max-width:220px;">
+                            <button type="button" class="btn btn-secundario" id="add-servico">Adicionar ao catálogo</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-titulo">Tags personalizadas</div>
+                        <div class="chip-lista" id="chips-tags"></div>
+                        <div style="margin-top:12px; display:flex; gap:8px;">
+                            <input type="text" id="nova-tag" placeholder="Nova tag…" style="max-width:220px;">
+                            <button type="button" class="btn btn-secundario" id="add-tag">Adicionar ao catálogo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== AVALIAÇÕES ===== -->
+                <div class="painel-tab" data-painel="avaliacoes">
+                    <div class="card" style="margin-bottom:16px;" id="aviso-salvar-antes">
+                        <div class="vazio" style="padding:20px;">Salve o fornecedor pela primeira vez para poder registrar avaliações.</div>
+                    </div>
+                    <div class="card" id="bloco-avaliacoes" style="display:none;">
+                        <div class="card-titulo">Nova avaliação por critério</div>
+                        <div id="lista-criterios"></div>
+                        <button type="button" class="btn btn-primario" id="btn-avaliar" style="margin-top:10px;">Registrar avaliação</button>
+                    </div>
+                    <div class="card" id="card-media-criterios" style="display:none; margin-top:16px;">
+                        <div class="card-titulo">Médias por critério</div>
+                        <div id="lista-medias"></div>
+                    </div>
+                </div>
+
+                <!-- ===== HISTÓRICO ===== -->
+                <div class="painel-tab" data-painel="historico">
+                    <div class="card">
+                        <div class="card-titulo">Histórico de alterações</div>
+                        <div id="lista-historico"><div class="vazio" style="padding:20px;">Nenhum histórico ainda.</div></div>
+                    </div>
+                </div>
+
+                <!-- ===== EVENTOS VINCULADOS ===== -->
+                <div class="painel-tab" data-painel="eventos">
+                    <div class="card">
+                        <div class="card-titulo">Eventos em que este fornecedor está envolvido</div>
+                        <div id="lista-eventos-fornecedor"><div class="vazio" style="padding:20px;">Nenhum evento vinculado ainda.</div></div>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+
+<script src="assets/js/api.js?v=4"></script>
+<script src="assets/js/layout.js?v=4"></script>
+<script src="assets/js/fornecedor-form.js?v=4"></script>
+</body>
+</html>
