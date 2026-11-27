@@ -7,10 +7,10 @@
  */
 
 // ---- Credenciais do banco ----
-define('DB_HOST', getenv('DB_HOST') ?: '127.0.0.1');
-define('DB_NAME', getenv('DB_NAME') ?: 'proventus_fornecedores');
-define('DB_USER', getenv('DB_USER') ?: 'proventus_app');
-define('DB_PASS', getenv('DB_PASS') ?: 'ProvApp2026!Secure');
+define('DB_HOST', getenv('DB_HOST') ?: 'localhost');
+define('DB_NAME', getenv('DB_NAME') ?: 'u355860880_Sistema');
+define('DB_USER', getenv('DB_USER') ?: 'u355860880_Proventus');
+define('DB_PASS', getenv('DB_PASS') ?: 'Proventus@2026');
 define('DB_PORT', getenv('DB_PORT') ?: '3306');
 
 // ---- CORS: ajuste para o domínio real do frontend em produção ----
